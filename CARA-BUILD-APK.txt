@@ -1,0 +1,12 @@
+CARA MEMBUAT APK (PWABuilder)
+1. Unggah SEMUA isi folder ini ke hosting HTTPS gratis:
+   - Netlify: buka app.netlify.com/drop lalu seret folder ini, ATAU
+   - GitHub Pages / Cloudflare Pages.
+2. Buka alamat situs di Chrome HP, pastikan aplikasi tampil normal.
+3. Buka https://www.pwabuilder.com, tempel alamat situs, klik Start.
+4. Pilih Package for stores > Android > Generate. Unduh paket, ambil file .apk
+   (opsi Signed APK / Test bila ada), lalu pasang di HP.
+   Izinkan Instal dari sumber tidak dikenal saat diminta.
+
+Ikon aplikasi: icon-192/icon-512/icon-maskable-512/apple-touch-icon.
+Jika ikon lama masih tampil di HP, hapus aplikasi lama lalu pasang ulang.

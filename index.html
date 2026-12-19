@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b5a73">
+  <title>Kasir Klinik Komputer</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <style>
+    :root{--bg:#eef3f5;--card:#fff;--ink:#17232d;--mut:#64747f;--blue:#0b5a73;--gold:#e8a317;--line:#d6dee2}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding-bottom:72px}
+    header{background:var(--blue);color:#fff;border-bottom:4px solid var(--gold);padding:12px 16px}header b{font-size:19px}header small{display:block;opacity:.85}
+    main{max-width:760px;margin:auto;padding:12px}section{display:none}section.active{display:block}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+    label{display:block;color:var(--mut);font-size:13px;margin:8px 0 3px}input,select,textarea{width:100%;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);padding:10px;font:inherit}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.buttons{display:flex;gap:8px}.buttons>*{flex:1}
+    button{border:0;border-radius:7px;background:var(--blue);color:#fff;padding:10px 12px;font:inherit}.secondary{background:#fff;color:var(--blue);border:1px solid var(--blue)}.danger{background:#b3261e}
+    .item{display:grid;grid-template-columns:1fr 60px 100px 32px;gap:6px;margin-bottom:6px}.item button{padding:4px;background:#fff;color:#b3261e}.total{text-align:right;font-size:24px;font-weight:700;margin:10px 0}
+    nav{position:fixed;z-index:10;left:0;right:0;bottom:0;display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}nav button{flex:1;color:var(--mut);background:transparent;border-radius:0;padding:13px 2px}nav button.active{color:var(--blue);font-weight:700;border-top:3px solid var(--gold)}
+    .list{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:8px 0}.list small{display:block;color:var(--mut)}.summary{display:grid;grid-template-columns:1fr 1fr;gap:8px}.summary div{background:var(--bg);border-radius:7px;padding:10px}.summary b{display:block;color:var(--blue);font-size:20px}
+    #toast{position:fixed;display:none;left:12px;right:12px;bottom:82px;text-align:center;background:#17232d;color:#fff;padding:11px;border-radius:7px}
+  </style>
+</head>
+<body>
+  <header><b>KLINIK KOMPUTER</b><small>Kasir &amp; Catatan Omset</small></header>
+  <main>
+    <section id="kasir" class="active">
+      <div class="card">
+        <div class="grid"><div><label>Nama kasir</label><input id="cashier" autocomplete="name"></div><div><label>No. transaksi</label><input id="trxNo"></div></div>
+        <div class="grid"><div><label>Nama pelanggan</label><input id="customer" value="Pelanggan Umum"></div><div><label>No. WA / Telp</label><input id="phone" inputmode="tel"></div></div>
+      </div>
+      <div class="card"><b>Barang / Jasa</b><div id="items" style="margin-top:8px"></div><button class="secondary" onclick="addItem()">+ Tambah baris</button><div class="total" id="total">Rp 0</div>
+        <label>Metode pembayaran</label><select id="payment" onchange="toggleCash()"><option>Cash</option><option>TF Bank</option><option>QRIS</option></select>
+        <div class="grid" id="cashBox"><div><label>Uang diterima</label><input id="received" type="number" inputmode="numeric" oninput="calculate()"></div><div><label>Kembalian</label><input id="change" readonly></div></div>
+      </div>
+      <div class="buttons"><button onclick="saveTransaction(true)">Simpan &amp; cetak</button><button class="secondary" onclick="saveTransaction(false)">Simpan saja</button><button class="secondary" onclick="resetTransaction()">Kosongkan</button></div>
+    </section>
+    <section id="riwayat">
+      <div class="card"><label>Tanggal</label><input type="date" id="historyDate" onchange="renderHistory()"><div id="history"></div></div>
+    </section>
+    <section id="biaya">
+      <div class="card"><b>Catat pengeluaran</b><div class="grid"><div><label>Tanggal</label><input type="date" id="expenseDate"></div><div><label>Kategori</label><input id="expenseCategory" value="Lain-lain"></div></div><label>Keterangan</label><input id="expenseNote"><div class="grid"><div><label>Jumlah (Rp)</label><input id="expenseAmount" type="number" inputmode="numeric"></div><div><label>Dibayar via</label><select id="expensePay"><option>Cash</option><option>TF Bank</option><option>QRIS</option></select></div></div><button style="margin-top:10px;width:100%" onclick="saveExpense()">Simpan pengeluaran</button></div>
+      <div class="card" id="expenseList"></div>
+    </section>
+    <section id="laporan">
+      <div class="card"><label>Tanggal laporan</label><input type="date" id="reportDate" onchange="renderReport()"><div id="report" style="margin-top:10px"></div></div>
+    </section>
+  </main>
+  <nav><button class="active" data-page="kasir">Kasir</button><button data-page="riwayat">Riwayat</button><button data-page="biaya">Biaya</button><button data-page="laporan">Omset</button></nav>
+  <div id="toast"></div>
+  <script>
+    const $=s=>document.querySelector(s), rupiah=n=>'Rp '+Math.round(n||0).toLocaleString('id-ID');
+    const ymd=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+    let data={transactions:[],expenses:[],cashier:''};try{data=JSON.parse(localStorage.getItem('kk-pwa'))||data}catch(e){}
+    let rows=[{name:'',qty:1,price:0}];
+    function save(){localStorage.setItem('kk-pwa',JSON.stringify(data))}
+    function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>e.style.display='none',2400)}
+    function nextNo(){const d=ymd(Date.now()),count=data.transactions.filter(t=>t.date.startsWith(d)).length+1;return 'KK'+d.replace(/-/g,'')+'-'+String(count).padStart(3,'0')}
+    function renderRows(){ $('#items').innerHTML=rows.map((r,i)=>`<div class="item"><input placeholder="Nama barang/jasa" value="${r.name}" oninput="rows[${i}].name=this.value"><input type="number" min="1" value="${r.qty}" oninput="rows[${i}].qty=+this.value||0;calculate()"><input type="number" value="${r.price||''}" oninput="rows[${i}].price=+this.value||0;calculate()"><button onclick="removeItem(${i})">×</button></div>`).join('');calculate()}
+    function addItem(){rows.push({name:'',qty:1,price:0});renderRows()}
+    function removeItem(i){rows.splice(i,1);if(!rows.length)rows=[{name:'',qty:1,price:0}];renderRows()}
+    function total(){return rows.reduce((sum,r)=>sum+r.qty*r.price,0)}
+    function calculate(){const t=total();$('#total').textContent=rupiah(t);const received=+$('#received').value||0;$('#change').value=received?rupiah(received-t):''}
+    function toggleCash(){ $('#cashBox').style.display=$('#payment').value==='Cash'?'grid':'none'}
+    function resetTransaction(){rows=[{name:'',qty:1,price:0}];$('#customer').value='Pelanggan Umum';$('#phone').value='';$('#received').value='';$('#trxNo').value=nextNo();renderRows()}
+    function saveTransaction(print){
+      const cashier=$('#cashier').value.trim(),items=rows.filter(r=>r.name.trim()&&r.qty>0);if(!cashier)return toast('Isi nama kasir dulu');if(!items.length)return toast('Isi minimal satu barang/jasa');
+      const received=$('#payment').value==='Cash'?+$('#received').value||0:0,totalValue=items.reduce((sum,r)=>sum+r.qty*r.price,0);if(received&&received<totalValue)return toast('Uang diterima kurang dari total');
+      const trx={no:$('#trxNo').value.trim()||nextNo(),date:new Date().toISOString(),cashier,customer:$('#customer').value.trim()||'Pelanggan Umum',phone:$('#phone').value.trim(),items,payment:$('#payment').value,received,total:totalValue};
+      if(data.transactions.some(t=>t.no===trx.no))return toast('Nomor transaksi sudah dipakai');
+      data.transactions.push(trx);data.cashier=cashier;save();toast('Transaksi tersimpan');resetTransaction();
+      if(print)printText(trx);
+    }
+    function printText(t){const text=[ 'KLINIK KOMPUTER','----------------','No: '+t.no,'Kasir: '+t.cashier,'Pelanggan: '+t.customer,'',...t.items.map(r=>r.name+' x'+r.qty+'  '+rupiah(r.qty*r.price)),'','TOTAL: '+rupiah(t.total),'Bayar: '+t.payment, t.received?'Diterima: '+rupiah(t.received):'',t.received?'Kembali: '+rupiah(t.received-t.total):'', '','Terima kasih'].join('\n');const w=window.open('','_blank','width=400,height=600');if(w){w.document.write('<pre>'+text.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</pre>');w.document.close();w.print()}}
+    function saveExpense(){const amount=+$('#expenseAmount').value;if(!amount)return toast('Isi jumlah pengeluaran');const expense={id:Date.now(),date:($('#expenseDate').value||ymd(Date.now()))+'T12:00:00',category:$('#expenseCategory').value.trim()||'Lain-lain',note:$('#expenseNote').value.trim(),amount,payment:$('#expensePay').value};data.expenses.push(expense);save();$('#expenseAmount').value='';$('#expenseNote').value='';renderExpenses();toast('Pengeluaran tersimpan')}
+    function renderExpenses(){const d=$('#expenseDate').value||ymd(Date.now());const list=data.expenses.filter(e=>e.date.startsWith(d)).reverse();const total=list.reduce((a,e)=>a+e.amount,0);$('#expenseList').innerHTML=list.length?list.map(e=>`<div class="list"><div><b>${e.category}</b><small>${e.note||'-'} · ${e.payment}</small></div><b>${rupiah(e.amount)}</b></div>`).join('')+'<div class="list"><b>Total</b><b>'+rupiah(total)+'</b></div>':'<small>Belum ada pengeluaran.</small>'}
+    function renderHistory(){const d=$('#historyDate').value;const list=data.transactions.filter(t=>t.date.startsWith(d)).reverse();$('#history').innerHTML=list.length?list.map(t=>`<div class="list"><div><b>${t.no}</b><small>${t.customer} · ${t.payment}</small></div><b>${rupiah(t.total)}</b></div>`).join(''):'<small>Belum ada transaksi.</small>'}
+    function renderReport(){const d=$('#reportDate').value||ymd(Date.now()),transactions=data.transactions.filter(t=>t.date.startsWith(d)),ex=data.expenses.filter(e=>e.date.startsWith(d));const sales=transactions.reduce((a,t)=>a+t.total,0),cost=ex.reduce((a,e)=>a+e.amount,0);$('#report').innerHTML=`<div class="summary"><div>Penjualan<b>${rupiah(sales)}</b></div><div>Pengeluaran<b>${rupiah(cost)}</b></div><div>Omset bersih<b>${rupiah(sales-cost)}</b></div><div>Transaksi<b>${transactions.length}</b></div></div>`}
+    document.querySelector('nav').onclick=e=>{const page=e.target.dataset.page;if(!page)return;document.querySelectorAll('main section,nav button').forEach(x=>x.classList.remove('active'));$('#'+page).classList.add('active');e.target.classList.add('active');if(page==='riwayat')renderHistory();if(page==='biaya')renderExpenses();if(page==='laporan')renderReport()};
+    $('#cashier').value=data.cashier||'';$('#historyDate').value=$('#expenseDate').value=$('#reportDate').value=ymd(Date.now());$('#trxNo').value=nextNo();renderRows();toggleCash();
+    if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js');
+  </script>
+</body>
+</html>
